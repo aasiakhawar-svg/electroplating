@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Makeover Studio: electroplating</title>
+<style>
+:root{--bg:#0b1640;--panel:#152458;--line:#3b56a8;--ink:#fff;--gold:#ffd23f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 "Trebuchet MS",system-ui,sans-serif}
+main{max-width:900px;margin:auto;padding:10px}
+h1{font-size:1.3rem;margin:4px 0;color:var(--gold)}
+#stage{position:relative;background:var(--panel);border-radius:14px;min-height:240px}
+svg{display:block;width:100%;height:auto}
+svg text{fill:#fff;font-family:inherit;font-weight:bold;text-anchor:middle}
+#card{padding:22px;text-align:center}
+#card h2{font-size:clamp(1.5rem,5vw,2.5rem);color:var(--gold);margin:12px 0}
+#eq{min-height:2.9em;text-align:center;font-size:1.15rem;font-weight:bold;color:var(--gold);padding:8px}
+#sub{min-height:4.4em;background:#050b24;border-radius:10px;padding:10px;text-align:center;margin:8px 0}
+#bar{height:8px;background:#26377a;border-radius:4px;margin-top:8px}
+#fill{height:100%;width:0;background:var(--gold);border-radius:4px}
+.ctl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center}
+button{font:inherit;font-weight:bold;color:#fff;background:#2c47a0;border:2px solid var(--line);border-radius:9px;padding:7px 12px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--gold)}
+#note{background:#fff4c2;color:#1c1c1c;border-radius:10px;padding:10px 14px;margin-top:8px}
+table{width:100%;border-collapse:collapse;font-size:.95rem}
+td,th{border:1px solid var(--line);padding:8px}
+th{color:var(--gold)}
+tr.row{animation:in .6s both}
+tr.diff{background:#7a1f5c;animation:pulse 1.2s infinite}
+.win{display:inline-block;margin:3px;padding:4px 9px;border-radius:8px;background:#26377a}
+.win.hi{background:var(--gold);color:#111;animation:pulse 1.2s infinite}
+.opt{display:block;width:100%;max-width:440px;margin:7px auto}
+.good{background:#127a43}.bad{background:#a82a3c}
+.splint{animation:flick .25s infinite alternate}
+.pop{animation:pulse .7s infinite;transform-box:fill-box;transform-origin:center}
+.litmus{animation:litmus 5s forwards}
+.paused *{animation-play-state:paused!important}
+@keyframes in{from{opacity:0;transform:translateY(10px)}}
+@keyframes pulse{50%{opacity:.6}}
+@keyframes flick{to{opacity:.6}}
+@keyframes litmus{0%,20%{fill:#2f6bff}45%,65%{fill:#ff3b4e}90%,100%{fill:#fff}}
+footer{text-align:center;font-size:.8rem;opacity:.7;padding:8px}
+/* chalkboard theme */
+:root{--bg:#0d3b2e;--panel:#124c3b;--line:#5fd3a8}
+body{font-family:"Comic Sans MS","Chalkboard SE","Trebuchet MS",sans-serif}
+#sub{background:#06241b}button{background:#1d6b52}#bar{background:#1d6b52}.win{background:#1d6b52}
+tr.same{background:#14803f}
+select{font:inherit;max-width:190px}
+td.same{background:#14803f}td.diff{background:#7a1f5c;animation:pulse 1.2s infinite}#card{overflow-x:auto}.big{font-size:1.25rem;animation:in .6s both}
+</style>
+</head>
+<body>
+<main>
+<header style="text-align:center;border:2px solid var(--gold);border-radius:14px;padding:10px 14px;margin-bottom:8px;background:var(--panel)">
+  <div style="font-size:1.35rem;font-weight:bold;color:var(--gold)">Designed by Aasia Khawar</div>
+  <q style="display:block;margin-top:4px;font-style:italic;font-size:1.05rem">Learn to brighten your own life, then use that light to add value to the lives of others.</q>
+</header>
+<h1 id="title"></h1>
+<div id="bar"><div id="fill"></div></div>
+<div id="stage">
+  <div id="eq"></div>
+  <svg id="lab" viewBox="0 0 800 485" role="img" aria-label="Electroplating tank"></svg>
+  <div id="card"></div>
+</div>
+<div id="sub" aria-live="polite">Press Play to begin.</div>
+<div class="ctl">
+  <button id="prev">⏮ Previous</button><button id="play">▶ Play</button>
+  <button id="replay">↻ Replay scene</button><button id="next">Next ⏭</button>
+  <button id="mute">🔊 Mute</button><button id="tn">📝 Teacher note</button>
+  <label>Voice <select id="voice"></select></label>
+  <label>Speed <input id="speed" type="range" min="0.6" max="1.6" step="0.1" value="1"></label>
+</div>
+<div id="note" hidden></div>
+<footer>© Aasia Khawar</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+/* ---------- Scenes: each beat is [narration, visual state] ---------- */
+const lab=(o={})=>({lab:1,m:"cu",...o});
+const RUN={on:1,ions:1,run:1};
+const CUC="Cathode (−): Cu²⁺(aq) + 2e⁻ → Cu(s)",CUA="Anode (+): Cu(s) → Cu²⁺(aq) + 2e⁻";
+const S=[
+{t:"The makeover challenge",n:"Electroplating needs a direct current. The object must conduct electricity.",b:[
+ ["Welcome to the Makeover Studio! How does a dull iron key become shiny copper or silver?",{card:"title"}]]},
+{t:"What and why",n:"Give a reason linked to the object: tin cans resist corrosion, silver cutlery looks attractive and costs less than solid silver.",b:[
+ ["Electroplating means coating an object with a thin layer of metal using electrolysis.",{card:"why"}],
+ ["It prevents corrosion, improves appearance, adds hardness and saves money. Think of chrome taps, silver cutlery, tin cans, gold jewellery and zinc coated iron.",{card:"why"}]]},
+{t:"Three golden rules",n:"The most common error is connecting the object to the anode. An anode would lose metal, not gain it.",b:[
+ ["Rule one. The object to be plated is the cathode, which is negative.",lab({eq:"1. Object = cathode (−)"})],
+ ["Rule two. The plating metal is the anode, which is positive.",lab({eq:"2. Plating metal = anode (+)"})],
+ ["Rule three. The electrolyte must contain ions of the plating metal.",lab({ions:1,eq:"3. Electrolyte contains ions of the plating metal"})]]},
+{t:"Part A: copper plate an iron key",n:"Clean the object first. In real life iron displaces some copper from CuSO₄ even without current, giving a weak coat, so industry uses a special first layer.",b:[
+ ["First degrease and clean the key, so the new layer sticks. Use a copper anode and copper sulfate solution.",lab({eq:"Electrolyte: CuSO₄(aq)"})],
+ ["Power on. Cuprio and Hydro move to the key. Sulfo and Hydroxy move to the anode. Electrons flow from the anode, through the battery, to the cathode.",lab({on:1,ions:1,eq:"Cations → cathode    Anions → anode"})],
+ ["At the key, copper ions gain two electrons. A copper layer grows.",lab({...RUN,eq:CUC})],
+ ["At the anode, copper atoms lose two electrons. The anode dissolves and new copper ions join the solution.",lab({...RUN,eq:CUA})],
+ ["No gas forms and the blue colour stays the same. The anode loses the mass that the key gains.",lab({...RUN,mass:1,eq:"Copper moves anode → cathode; [Cu²⁺] stays constant"})]]},
+{t:"Part B: silver plate a spoon",n:"Silver ions are Ag⁺, so only one electron is needed. Cyanide baths are toxic and are not used in school labs.",b:[
+ ["Now use a silver anode, a spoon cathode and silver nitrate solution. Industry uses a silver cyanide bath for a smoother coat, but it is toxic.",lab({m:"ag",ions:1,eq:"Electrolyte: AgNO₃(aq)"})],
+ ["At the spoon, each silver ion gains one electron.",lab({m:"ag",...RUN,eq:"Cathode (−): Ag⁺(aq) + e⁻ → Ag(s)"})],
+ ["At the anode, silver atoms each lose one electron and dissolve.",lab({m:"ag",...RUN,mass:1,eq:"Anode (+): Ag(s) → Ag⁺(aq) + e⁻"})],
+ ["One mole of electrons deposits one mole of silver, but only half a mole of copper, because copper ions carry twice the charge.",{card:"mole"}]]},
+{t:"What if things go wrong?",n:"With the wrong electrolyte, copper coats first. Silver dissolving from the anode could later deposit too.",b:[
+ ["Welcome to the experiment lab. Tap a button to change the set-up and watch what happens. Press continue when you are ready.",lab({...RUN,f:"",hold:1,card:"fault"})]]},
+{t:"How much metal?",n:"Convert minutes into seconds. Divide moles of electrons by the ion charge. Use Cu = 64.",b:[
+ ["The mass deposited depends on the current, the time and the charge on the ion. Find the copper deposited by two amps in thirty minutes. First, charge is current times time.",{card:"calc",k:1}],
+ ["Divide the charge by the Faraday constant to get moles of electrons.",{card:"calc",k:2}],
+ ["Copper ions need two electrons, so halve the moles.",{card:"calc",k:3}],
+ ["Multiply by sixty four. About one point one nine grams of copper are deposited.",{card:"calc",k:4}]]},
+{t:"The Showdown",n:"Refining and copper plating use the same reactions. Only the purpose and the electrodes differ.",b:[
+ ["Showdown time! Green rows are the same everywhere. Pulsing boxes differ from copper plating.",{card:"table"}]]},
+{t:"Quick quiz",n:"Ask students to explain each wrong option.",b:[["Your turn! Answer five questions.",{card:"quiz",hold:1}]]},
+{t:"3 things to remember",n:"Learn: object at cathode, metal at anode, its ions in solution.",b:[
+ ["Remember three things. The object is the cathode. The plating metal is the anode. The electrolyte contains ions of that metal. Makeover complete!",{card:"sum"}]]}
+];
+
+/* ---------- Apparatus drawing ---------- */
+const svg=$("lab");
+const KEY="M250 190a25 25 0 1 0 .1 0M250 240V345h28M250 318h22",SPOON="M250 190V282M250 282c-34 8-30 76 0 76s34-68 0-76";
+const line=(id,w,c)=>`<path id="${id}" d="${KEY}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+svg.innerHTML=`
+<rect id="sol" x="150" y="150" width="500" height="270" fill="#1668e8"/>
+<path d="M150 110V420H650V110" fill="none" stroke="#dff" stroke-width="5"/>
+<path d="M550 110V45H250V190" fill="none" stroke="#ffd23f" stroke-width="5"/>
+${line("obj",14,"#8b8f99")}${line("coat",14,"#d9793b")}
+<rect id="an" x="535" y="105" width="30" height="265" rx="4"/>
+<rect x="340" y="22" width="120" height="46" rx="8" fill="#e8503a"/><text x="400" y="51">− Battery +</text>
+<text x="125" y="95">Cathode (−): object</text><text x="670" y="95">Anode (+)</text>
+<text id="warn" x="180" y="135" style="fill:#ffd23f"></text>
+<text id="m1" x="190" y="465"></text><text id="m2" x="610" y="465"></text>
+<g id="dots"></g><g id="bub"></g><g id="ions"></g>`;
+const NS="http://www.w3.org/2000/svg";
+function mk(parent,html){const g=document.createElementNS(NS,"g");g.innerHTML=html;$(parent).appendChild(g);return g}
+const dots=[...Array(14)].map(()=>mk("dots",'<circle r="6" fill="#fff" stroke="#fff36b" stroke-width="3"/>'));
+const bubbles=[...Array(14)].map(()=>({el:mk("bub",'<circle r="6" fill="#ffffff33" stroke="#fff" stroke-width="2"/>'),p:Math.random()}));
+const KIND={Cu:["#c8692d",21,"Cu²⁺"],Ag:["#d5dae3",20,"Ag⁺"],SO:["#ffd91a",23,"SO₄²⁻"],NO:["#ff7ac3",22,"NO₃⁻"],H:["#e8384f",15,"H⁺"],OH:["#9b4dff",19,"OH⁻"],W:["#7fd4ff",6,""]};
+const rnd=(a,b)=>a+Math.random()*(b-a);
+let ions=[],prog=0,num=0;
+function addIon(k,x=rnd(180,620),y=rnd(190,400)){
+  const [c,r,name]=KIND[k],ink=["SO","Ag","NO"].includes(k)?"#111":"#fff";
+  const face=k=="W"?"":`<circle cx="-5" cy="${-r/3}" r="2.5" fill="${ink}"/><circle cx="5" cy="${-r/3}" r="2.5" fill="${ink}"/><text y="${r*.6}" style="font-size:${r*.6}px;fill:${ink}">${name}</text>`;
+  ions.push({k,x,y,vx:rnd(-30,30),vy:rnd(-30,30),el:mk("ions",`<circle r="${r}" fill="${c}"/>${face}`)});
+}
+// metal ion actually in the solution (the "wrong electrolyte" test uses CuSO₄ with silver)
+const ionMetal=()=>V.f=="wrong"?"cu":V.m;
+function makeIons(){
+  $("ions").innerHTML="";ions=[];prog=0;
+  const n=ionMetal()=="ag"?{Ag:9,NO:9,H:3,OH:3,W:10}:{Cu:7,SO:7,H:3,OH:3,W:10};
+  for(const k in n)for(let i=0;i<n[k];i++)addIon(k);
+}
+function dress(){
+  const ag=V.m=="ag",d=ag?SPOON:KEY;
+  $("obj").setAttribute("d",d);$("coat").setAttribute("d",d);
+  $("coat").setAttribute("stroke",ionMetal()=="ag"?"#f4f7ff":"#e07b39");
+  $("coat").setAttribute("stroke-dasharray",V.f=="current"&&+V.amp>5?"3 9":V.f=="dirty"?"16 18":"none");
+  $("an").setAttribute("fill",V.f=="graphite"?"#666":ag?"#e3e8f2":"#c8692d");
+  $("warn").textContent={wrong:"Copper, not silver!",graphite:"Blue fades, O₂, acid",dirty:"Layer peels off!",current:+V.amp>5?"Rough and powdery":"Smooth and firm"}[V.f]||"";
+}
+
+/* ---------- State ---------- */
+let si=0,bi=0,playing=false,muted=false,el=0,spoken=false,tok=0,V={},gas=0,clock=0,dilNow=null,finished=false;
+const synth=window.speechSynthesis;
+const speed=()=>+$("speed").value;
+const say=t=>t.replace(/Cl⁻/g,"chloride").replace(/OH⁻/g,"hydroxide");
+function speak(){
+  const my=++tok;spoken=false;
+  if(!synth)return;
+  synth.cancel();
+  if(muted)return;
+  const u=new SpeechSynthesisUtterance(say(S[si].b[bi][0]));
+  const voices=synth.getVoices();
+  u.voice=voices.find(v=>v.name==$("voice").value)||null;
+  u.lang="en-GB";u.rate=speed();
+  u.onend=u.onerror=()=>{if(my==tok)spoken=true};
+  synth.speak(u);
+}
+function hush(){tok++;synth&&synth.cancel()}
+let mode="";
+function show(){
+  const sc=S[si],[text,st]=sc.b[bi];V={...st};el=0;finished=false;
+  $("title").textContent=`${si+1}. ${sc.t}`;
+  $("sub").textContent=text;$("note").textContent="Teacher note: "+sc.n;
+  $("lab").style.display=$("eq").style.display=V.lab?"":"none";
+  $("card").style.display=V.card?"":"none";
+  if(V.lab){
+    $("eq").textContent=V.eq||"";
+    const key=si+V.m;
+    if(key!==mode||dilNow===null){mode=key;dilNow=1;makeIons()}
+    $("ions").style.display=(V.ions||V.on)?"":"none";
+    dress();
+  }
+  if(V.card)card(V.card);
+  const all=S.flatMap(s=>s.b),done=S.slice(0,si).reduce((n,s)=>n+s.b.length,0)+bi+1;
+  $("fill").style.width=100*done/all.length+"%";
+  if(playing)speak();
+}
+const FAULT={"":"Correct set-up: a smooth, even layer.",
+ wrong:"Silver plating in CuSO₄: there are no Ag⁺ ions at the start, so copper deposits instead.",
+ graphite:"Graphite anode: nothing replaces Cu²⁺. 4OH⁻ → 2H₂O + O₂ + 4e⁻, the blue fades and the solution turns acidic.",
+ current:"Move the slider. A high current gives a rough, loose layer; a low current gives a smooth, firm one.",
+ dirty:"Grease or dirt stops the metal bonding, so the layer peels off."};
+function setFault(f){
+  V={...S[si].b[bi][1],f,amp:2,m:f=="wrong"?"ag":"cu"};
+  makeIons();dress();card("fault");
+}
+function card(k){
+  const c=$("card"),head=t=>`<h2>${t}</h2>`;
+  if(k=="title"){
+    const key=(col,t)=>`<figure style="display:inline-block;margin:0 24px"><svg viewBox="200 160 100 200" style="width:90px"><path d="${KEY}" fill="none" stroke="${col}" stroke-width="14" stroke-linecap="round"/></svg><figcaption>${t}</figcaption></figure>`;
+    c.innerHTML=head("The Makeover Studio")+key("#777c86","Before")+key("#e8853d","After: copper")+key("#f4f7ff","After: silver");
+  }
+  if(k=="why")c.innerHTML=head("Why electroplate?")+["🛡️ Prevent corrosion: tin cans, zinc-coated iron","✨ Look better: gold jewellery","💪 Harder surface: chrome taps","💰 Save money: silver-plated cutlery"].map((x,i)=>`<p class="big" style="animation-delay:${i*.8}s">${x}</p>`).join("");
+  if(k=="mole")c.innerHTML=head("Same charge: 1 mole of e⁻")+`<p class="big">Ag⁺ + e⁻ → 1 mol Ag = 108 g</p><p class="big" style="animation-delay:1s">Cu²⁺ + 2e⁻ → ½ mol Cu = 32 g</p>`;
+  if(k=="calc"){
+    const R=[["Q = I × t = 2 × 1800 =",3600,0," C"],["moles of e⁻ = 3600 ÷ 96 500 =",.0373,4," mol"],["moles of Cu = 0.0373 ÷ 2 =",.0187,4," mol"],["mass = 0.01865 × 64 ≈",1.19,2," g"]];
+    c.innerHTML=head("2 A for 30 minutes")+R.slice(0,V.k).map(([t,v,d,u],i)=>`<p class="big">${t} <b ${i==V.k-1?`id="num" data-v="${v}" data-d="${d}"`:""}>${v.toFixed(d)}</b>${u}</p>`).join("");
+    num=0;
+  }
+  if(k=="table"){
+    const R=[["","Copper plating","Silver plating","Cu refining","CuSO₄, inert"],
+    ["Anode","copper","silver","impure copper","graphite/Pt"],["Cathode","object","object","pure copper","graphite/Pt"],
+    ["Electrolyte","CuSO₄(aq)","AgNO₃(aq)","CuSO₄(aq)","CuSO₄(aq)"],
+    ["Cathode reaction","Cu²⁺ + 2e⁻ → Cu","Ag⁺ + e⁻ → Ag","Cu²⁺ + 2e⁻ → Cu","Cu²⁺ + 2e⁻ → Cu"],
+    ["Anode reaction","Cu → Cu²⁺ + 2e⁻","Ag → Ag⁺ + e⁻","Cu → Cu²⁺ + 2e⁻","4OH⁻ → 2H₂O + O₂ + 4e⁻"],
+    ["Gas","none","none","none","O₂"],["Electrolyte change","constant","constant","nearly constant","becomes H₂SO₄"],
+    ["Colour","stays blue","stays colourless","stays blue","blue fades"],
+    ["Mass","anode down, cathode up","anode down, cathode up","anode down, cathode up","cathode up only"],
+    ["Use","coating","cutlery, jewellery","pure copper","shows discharge"]];
+    c.innerHTML="<table>"+R.map((r,i)=>`<tr class="row" style="animation-delay:${i*.35}s">${r.map((x,j)=>{if(!i)return `<th>${x}</th>`;const cls=!j?"":r.slice(1).every(y=>y==r[1])?"same":x!=r[1]?"diff":"same";return `<td class="${cls}">${x}</td>`}).join("")}</tr>`).join("")+"</table>";
+  }
+  if(k=="fault"){
+    c.innerHTML=[["","✅ Correct"],["wrong","Wrong electrolyte"],["graphite","Graphite anode"],["current","Current"],["dirty","Dirty object"]].map(([f,t])=>`<button data-f="${f}" class="${V.f==f?"good":""}">${t}</button>`).join(" ")+
+    `<p>${FAULT[V.f]}</p>${V.f=="current"?`<label>Current (A) <input id="amp" type="range" min="1" max="10" value="${V.amp}"></label><br>`:""}<button id="go">Continue ⏭</button>`;
+    c.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>setFault(b.dataset.f));
+    if($("amp"))$("amp").oninput=e=>{V.amp=+e.target.value;prog=0;dress()};
+    $("go").onclick=()=>{jump(si+1);setPlay(true)};
+  }
+  if(k=="sum")c.innerHTML=head("Makeover complete!")+["Object = cathode (−)","Plating metal = anode (+)","Electrolyte = ions of the plating metal"].map((x,i)=>`<p class="win hi" style="display:block;animation:in .8s ${i*2}s both">${i+1}. ${x}</p>`).join("")+`<p style="font-size:3rem">🔑✨🥄</p>`;
+  if(k=="quiz")quiz(0,0);
+}
+const Q=[
+["Where is the object to be plated connected?",["Positive terminal (anode)","Negative terminal (cathode)","Either"],1,"Metal ions are positive, so they move to the negative cathode."],
+["Why does the blue colour not fade with a copper anode?",["The anode replaces the Cu²⁺ used","Sulfate is blue","No ions move"],0,"Cu²⁺ forms at the anode as fast as it is discharged."],
+["Which electrolyte suits silver plating?",["CuSO₄(aq)","NaCl(aq)","AgNO₃(aq)"],2,"It contains Ag⁺ ions. NaCl would form insoluble AgCl."],
+["One mole of electrons deposits how much copper?",["1 mol","½ mol","2 mol"],1,"Each Cu²⁺ needs two electrons."],
+["What helps give a smooth, firm layer?",["A very high current","A greasy object","A low current and clean object"],2,"Slow deposition on a clean surface sticks well."]];
+function quiz(i,score){
+  const c=$("card");
+  if(i==Q.length){c.innerHTML=`<h2>Score: ${score} / ${Q.length}</h2><button id="go">Continue to summary</button> <button id="again">Try again</button>`;
+    $("go").onclick=()=>{jump(9);setPlay(true)};$("again").onclick=()=>quiz(0,0);return}
+  const [q,o,a,why]=Q[i];
+  c.innerHTML=`<h3>Question ${i+1}: ${q}</h3>${o.map(x=>`<button class="opt">${x}</button>`).join("")}<p id="fb"></p>`;
+  const bs=[...c.querySelectorAll(".opt")];
+  bs.forEach((b,j)=>b.onclick=()=>{
+    bs.forEach(x=>x.disabled=true);bs[a].classList.add("good");if(j!=a)b.classList.add("bad");
+    $("fb").innerHTML=`${j==a?"Correct!":"Not quite."} ${why}<br><button id="nq">Continue</button>`;
+    $("nq").onclick=()=>quiz(i+1,score+(j==a));
+  });
+}
+
+/* ---------- Controls ---------- */
+function setPlay(p){
+  playing=p;$("play").textContent=p?"⏸ Pause":"▶ Play";
+  $("stage").classList.toggle("paused",!p);
+  if(p){el=0;speak()}else hush();
+}
+function jump(n){hush();si=Math.max(0,Math.min(S.length-1,n));bi=0;dilNow=null;show()}
+$("play").onclick=()=>{if(!playing&&finished&&si==S.length-1)jump(0);setPlay(!playing)};
+$("prev").onclick=()=>jump(si-1);
+$("next").onclick=()=>jump(si+1);
+$("replay").onclick=()=>{jump(si);if(!playing)setPlay(true)};
+$("mute").onclick=()=>{muted=!muted;$("mute").textContent=muted?"🔇 Unmute":"🔊 Mute";if(muted)hush();else if(playing){el=0;speak()}};
+$("speed").onchange=()=>{if(playing){el=0;speak()}};
+$("tn").onclick=()=>$("note").hidden=!$("note").hidden;
+
+/* ---------- Voice list ---------- */
+function listVoices(){
+  if(!synth)return;
+  const v=synth.getVoices().filter(v=>v.lang.startsWith("en"));
+  if(!v.length)return;
+  const pick=$("voice").value||(v.find(x=>x.lang=="en-GB")||v[0]).name;
+  $("voice").innerHTML=v.map(x=>`<option value="${x.name}">${x.name} (${x.lang})</option>`).join("");
+  $("voice").value=pick;
+}
+listVoices();if(synth)synth.onvoiceschanged=listVoices;
+$("voice").onchange=()=>{if(playing){el=0;speak()}};
+
+/* ---------- Animation loop ---------- */
+let last=performance.now();
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function frame(now){
+  const real=Math.min((now-last)/1000,.05);last=now;
+  const dt=playing?real*speed():0;clock+=dt;
+  if(playing&&!V.hold&&!finished){
+    el+=real;
+    const est=S[si].b[bi][0].split(" ").length/2.4/speed()+1;
+    // wait for narration; fall back to a timer when muted or no voice is available
+    const ready=(muted||!synth)?el>est:(spoken&&el>2)||el>est*2+5;
+    if(ready){
+      if(bi<S[si].b.length-1){bi++;show()}
+      else if(si<S.length-1){si++;bi=0;show()}
+      else{finished=true;setPlay(false)}
+    }
+  }
+  const n=$("num"); // count-up in the worked example
+  if(n&&dt){num=Math.min(1,num+dt*.6);n.textContent=(n.dataset.v*num).toFixed(n.dataset.d)}
+  if(V.lab&&dt){
+    const inert=V.f=="graphite",rate=V.f=="current"?V.amp/2:1,metal=ionMetal()=="ag"?"Ag":"Cu";
+    if(V.run)prog=Math.min(1,prog+dt*.035*rate);
+    for(const p of [...ions]){
+      p.x=clamp(p.x+p.vx*dt,175,625);p.y=clamp(p.y+p.vy*dt,180,400);
+      if(p.x<=175||p.x>=625)p.vx*=-1;
+      if(p.y<=180||p.y>=400)p.vy*=-1;
+      if(!V.on||p.k=="W")continue;
+      const pos=p.k==metal||p.k=="H",wins=V.run&&(p.k==metal||(p.k=="OH"&&inert));
+      const tx=pos?(wins?280:330):(wins?525:480);
+      p.x+=(tx-p.x)*dt*.4*rate;
+      if(!wins||Math.abs(p.x-tx)>14)continue;
+      if(p.k=="OH")p.x=rnd(340,460);
+      else if(!inert){p.x=515;p.y=rnd(190,360)} // a new metal ion leaves the anode
+      else if(ions.filter(i=>i.k==metal).length>1){p.el.remove();ions.splice(ions.indexOf(p),1);addIon("H",500)}
+      else p.x=rnd(360,440);
+    }
+  }
+  for(const p of ions)p.el.setAttribute("transform",`translate(${p.x},${p.y})`);
+  // solution colour, growing layer, dissolving anode and masses
+  const ag=V.m=="ag",blue=ionMetal()=="cu";
+  $("sol").setAttribute("fill",blue?"#1668e8":"#9fd8d0");
+  $("sol").setAttribute("opacity",blue?(V.f=="graphite"?.85-.7*prog:.85):.3);
+  $("coat").setAttribute("stroke-width",14+12*prog);
+  $("coat").setAttribute("opacity",Math.min(1,prog*3));
+  $("coat").setAttribute("transform",V.f=="dirty"?`translate(${-35*prog},${20*prog})`:"");
+  const w=V.f=="graphite"?22:30-18*prog;
+  $("an").setAttribute("width",w);$("an").setAttribute("x",550-w/2);
+  $("m1").textContent=V.mass?`Cathode ${(5+(ag?1.08:.32*2)*prog).toFixed(2)} g ▲`:"";
+  $("m2").textContent=V.mass?`Anode ${(5-(ag?1.08:.64)*prog).toFixed(2)} g ▼`:"";
+  dots.forEach((d,i)=>{
+    // electrons: anode → battery → cathode
+    let s=(clock*90+i*430/14)%430,x,y;
+    if(s<65){x=550;y=110-s}else if(s<365){x=550-(s-65);y=45}else{x=250;y=45+(s-365)}
+    d.setAttribute("transform",`translate(${x},${y})`);d.style.display=V.on?"":"none";
+  });
+  bubbles.forEach((b,i)=>{
+    b.p=(b.p+dt*.45)%1;
+    b.el.setAttribute("transform",`translate(${(i%2?572:528)+Math.sin(b.p*20)*5},${360-b.p*205})`);
+    b.el.style.display=V.f=="graphite"?"":"none";
+  });
+  requestAnimationFrame(frame);
+}
+show();$("stage").classList.add("paused");requestAnimationFrame(frame);
+</script>
+</body>
+</html>
